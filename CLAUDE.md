@@ -1,99 +1,80 @@
 # CLAUDE.md
 
-Project: `penny-map`. No code, stack or product scope is recorded yet. Don't assume them. Add build, test and run commands here once they exist.
+**Nestle** is a native Android smart home dashboard, optimized for Samsung tablets, initially controlling three Tuya smart plugs.
 
-## Working principles
+## Commands
 
-- Prefer simple, maintainable, focused solutions. No premature optimization or speculative abstractions.
-- Challenge assumptions and suggest better alternatives.
-- No unrelated changes.
-- Correctness, security and maintainability come before token savings.
-- Ask for clarification only when necessary.
-- Keep responses concise and actionable.
+Android, from `android/` (needs JDK 17 or 21, so set `JAVA_HOME=$(/usr/libexec/java_home -v 21)`):
 
-## Skills and tools
+- Test, lint, build: `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`
+- Install on the tablet: `./gradlew :app:installDebug`
+- Integration test (fake Tuya), from the repo root: `scripts/integration-test.sh`
 
-Use relevant skills and tools proactively, including other installed capabilities where they clearly help, and follow their instructions. Load a skill only when the task matches it, never all at session start. This overrides the "1% chance" rule in `superpowers:using-superpowers`.
+Backend, from `backend/`:
 
-| Need | Use |
+- Test: `go vet ./... && go test -race ./...`
+- Run: `set -a; source .env; set +a; go run .`
+
+## Stack and boundaries
+
+- Android app: Kotlin, Jetpack Compose, Material 3, MVVM.
+- Backend: Go, the only component that talks to the Tuya Cloud API.
+- Priorities: simplicity, security, maintainability, and room for local device control later.
+- Tuya credentials and request signing stay in the backend: never in the app, the repository or logs.
+- Keep Tuya cloud details out of UI and ViewModel code, so local control can be added later. `DeviceController` is the seam for that; add no LAN code until asked.
+
+## Skills
+
+Load a skill only when the task matches it. This overrides the "1% chance" rule in `superpowers:using-superpowers`. Follow the skill rather than restating it here. If one isn't available in the session, say so and continue.
+
+| Need | Skill or tool |
 |---|---|
-| Simplicity, focused changes | `andrej-karpathy-skills:karpathy-guidelines` |
-| Ideas, design | `superpowers:brainstorming` |
-| Plans | `superpowers:writing-plans`, `superpowers:executing-plans` |
-| Features, bugfixes | `superpowers:test-driven-development` |
+| Writing, reviewing or refactoring code | `andrej-karpathy-skills:karpathy-guidelines` |
+| Ideas and design | `superpowers:brainstorming` |
+| Multi-step plans | `superpowers:writing-plans`, `superpowers:executing-plans` |
+| Features and bugfixes | `superpowers:test-driven-development` |
 | Debugging | `superpowers:systematic-debugging` |
 | Before claiming done | `superpowers:verification-before-completion` |
-| UI work | `frontend-design:frontend-design`; interfaces must also be accessible |
-| Library and API docs | Context7, for the version in use |
+| UI/UX | `frontend-design:frontend-design` |
+| External APIs, frameworks, dependencies | Context7, for the version in use |
 | Review | `code-review`, `simplify`, `security-review` |
 
-Installed on 2026-12-24, with notes:
+- `frontend-design` is written mainly for web work: use it for visual direction. Material 3, Compose and Android accessibility guidance govern the implementation.
+- Context7: use official sources and skip lookups you don't need. If it isn't authenticated, use the official docs and say so.
 
-- **Context7:** signed in.
-- **Playwright MCP:** use for browser testing and UI checks. If its tools aren't loaded, try the `run` or `claude-in-chrome` skill; otherwise say the UI is unverified.
-- **Trail of Bits:** `differential-review:differential-review` (changes), `insecure-defaults:audit` (config, secrets), `supply-chain-risk-auditor:supply-chain-risk-auditor` (dependencies), `static-analysis:semgrep` and `static-analysis:codeql`. Semgrep and CodeQL CLIs aren't installed, so say when a scan didn't run.
+## Working rules
 
-Overrides to skill defaults:
+- Make focused, incremental changes; prefer edits to rewrites. Don't touch unrelated code.
+- No overengineering or speculative abstractions.
+- Follow established project conventions.
+- Never hardcode credentials.
+- Ask only when a decision materially affects the implementation.
+- Verify with relevant builds and tests, targeted ones first. Say what wasn't verified.
+- Report changes, verification results and open issues briefly.
 
-- No parallel or sub-agents without my approval, unless clearly necessary. This covers `superpowers:subagent-driven-development`, `superpowers:dispatching-parallel-agents` and any other skill that spawns agents. Execute plans inline. Using the `web-fetch` agent to read a page is fine.
-- Repository: `origin` is `git@github.com:PasanT9/penny-map.git`, branch `main`. Commit or push only when I ask. Until there is a base commit to diff against, review files directly and say no diff-based review was run.
+## Token use
 
-## Token and context use
+Correctness, security and testing come before token savings.
 
-- Search first (`rg`, filename search), then read only the relevant line ranges.
+- Search first, then read only the files and line ranges the change needs.
 - Don't re-read unchanged files or repeat research.
-- Limit command output. Don't dump logs, API responses, dependency trees or generated files.
-- Exclude dependencies, build output and generated directories from broad searches.
-- Avoid unnecessary tool calls.
-- Treat existing project docs as the source of truth.
-- Use lower reasoning effort for straightforward tasks. Reserve deeper reasoning for architecture, security and complex implementation.
+- Exclude dependencies and build output from searches; limit command output.
+- Skip formal plans for simple tasks.
+- No subagents without my approval unless clearly necessary, including those started by skills. Execute plans inline.
 
-## Session management
+## Approval and git
 
-- Commands: `/context` (context use), `/usage` (subscription limits), `/compact` (compress history), `/clear` (fresh context between unrelated tasks or major phases), `/statusline` (status display).
-- A status line showing context and 5-hour/7-day limits is already set up in user settings.
-- I run slash commands myself. Recommend them; never claim to have run one.
-- Tell me when context use becomes significant.
-- Before recommending `/compact` or `/clear`, record decisions, progress and open tasks in `docs/`.
-- Never clear the session or discard important context without my approval.
+- Get my approval before major architecture changes, adding paid services or infrastructure, and destructive operations.
+- `origin` is `git@github.com:PasanT9/nestle.git`, branch `main`. Commit or push only when I ask.
 
-## Project documentation
+## Documentation
+
+Create each file only when it has real content, and read it only when needed. Don't repeat what another one says.
 
 | File | Holds |
 |---|---|
-| `CLAUDE.md` | Permanent instructions |
-| `docs/PROJECT_CONTEXT.md` | Product objectives and current scope |
-| `docs/PROGRESS.md` | Active tasks, completed work, next steps |
-| `docs/DECISIONS.md` | Important technical and product decisions |
+| `docs/PROJECT_CONTEXT.md` | Product objectives and scope |
+| `docs/DECISIONS.md` | Architecture and product decisions, with reasons |
+| `docs/PROGRESS.md` | Active tasks and next steps; read when resuming work |
 
-- Create each file when it first has real content.
-- Read `docs/PROGRESS.md` when resuming work; read the others as needed.
-- Update after significant milestones so a fresh session can resume without the previous conversation.
-- Keep them concise and current: no transcripts, no duplication. Specs and plans that skills write should be linked, not copied.
-
-## Research
-
-- Prefer authoritative, primary sources. Verify current information instead of assuming.
-- Record source URLs and research dates.
-- Label facts, hypotheses and recommendations separately.
-- No fabricated statistics or unsupported market claims.
-- Don't modify application code during research-only tasks.
-
-## Development and verification
-
-Once implementation is approved:
-
-- Follow the planning and TDD skills above, in small verifiable increments.
-- Run targeted tests before full suites.
-- Verify before declaring completion.
-- Apply security checks relevant to the change.
-- Document important limitations and unresolved issues.
-
-## Approval boundaries
-
-Get my explicit approval before:
-
-- Moving from market research to implementation.
-- Major architectural changes.
-- Adding paid services or unnecessary infrastructure.
-- Destructive operations.
+Update `docs/PROGRESS.md` after significant milestones and before suggesting `/compact` or `/clear`.

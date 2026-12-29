@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backend usually runs on the home LAN over plain HTTP. BackendUrl in the app
+     rejects http:// for anything that is not a private address. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

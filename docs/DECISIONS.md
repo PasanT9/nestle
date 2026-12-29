@@ -1,0 +1,36 @@
+# Decisions
+
+Recorded 2026-12-29.
+
+- **Two parts:** `android/` and `backend/` (Go standard library only). The secret, signing and quota count live
+  in the backend; the app holds only a shared access token.
+- **`DeviceController`** is the single seam between UI logic and transport, with demo and backend
+  implementations. Local LAN control would be a third. Requested 2026-12-29.
+- **Demo mode is the default**, so the APK works with no backend.
+- **Device list:** `GET /v1.0/users/{uid}/devices` with the linked account's UID. It is documented and returns
+  online and switch state for all plugs in one call. `/v1.0/iot-01/associated-users/devices` was not found in
+  the official docs.
+- **No message service; one slow poll.** The app reads on resume, after commands, on request and every 15
+  minutes while on screen (an always-on tablet would otherwise go stale). The backend caches for 30 seconds. Pulsar would add a dependency and uses its own quota.
+- **Commands are retried by the backend only.** They set an absolute state, and an app-level retry could arrive
+  after a newer tap.
+- **HTTP on the LAN is allowed** for private addresses only (`BackendUrl`), because Android's network security
+  config cannot express address ranges.
+- **In-app screen timeout** (keep-screen-on flag), which needs no system settings permission.
+- **Wi-Fi indicator shows connection only**, not the network name, which would need location permission.
+- **Versions:** AGP 9.5.3, Gradle 9.9.4, Kotlin 2.4.21, Compose BOM 2026.12.00, compileSdk 37.2,
+  targetSdk 36, minSdk 29.
+
+Tuya references: [signing](https://developer.tuya.com/en/docs/iot/new-singnature?id=Kbw0q34cs2e5g),
+[device control](https://developer.tuya.com/en/docs/cloud/device-control?id=K95zu01ksols7),
+[pricing](https://developer.tuya.com/en/docs/iot/membership-service?id=K9m8k45jwvg9j).
+
+## 2026-12-29: run the backend on the tablet (Termux)
+
+Free, no computer needed, works on any network with internet, and listens on loopback only.
+Cost: the Tuya secret is stored on the tablet, and Android may stop Termux in the background.
+Rejected: AWS EC2 (not free for long, exposes heater control to the internet).
+
+## 2026-12-29: listen on 127.0.0.1 unless configured
+
+The backend speaks plain HTTP, so reaching it from the network is now an explicit `LISTEN_ADDR` choice.
