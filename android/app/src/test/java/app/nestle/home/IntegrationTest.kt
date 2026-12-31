@@ -2,6 +2,7 @@ package app.nestle.home
 
 import app.nestle.home.data.BackendController
 import app.nestle.home.data.ControllerException
+import app.nestle.home.data.VacuumAction
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -47,6 +48,25 @@ class IntegrationTest {
 
         assertTrue(api.usage().calls > 0)
         assertTrue(api.diagnostics().message.isNotBlank())
+    }
+
+    @Test fun readsAndCommandsTheVacuumThroughTheRealBackend() = runBlocking {
+        val api = controller()
+        val vacuum = api.vacuum()
+        assertTrue(vacuum.configured && vacuum.reachable)
+        assertEquals("docked", vacuum.state)
+        assertEquals(100, vacuum.battery)
+        assertEquals(listOf("Living room", "Kitchen"), vacuum.rooms.map { it.name })
+
+        // The fake never moves, so each command only has to be accepted.
+        assertTrue(api.vacuumAction(VacuumAction.Start).reachable)
+        assertTrue(api.vacuumAction(VacuumAction.Start, listOf(7, 3)).reachable)
+        assertTrue(api.vacuumAction(VacuumAction.Pause).reachable)
+        assertTrue(api.vacuumAction(VacuumAction.Dock).reachable)
+        assertEquals(
+            "The vacuum doesn't have that room. Refresh and choose again.",
+            failure { api.vacuumAction(VacuumAction.Start, listOf(99)) },
+        )
     }
 
     @Test fun aWrongTokenIsExplained() = runBlocking {

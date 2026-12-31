@@ -105,12 +105,15 @@ fun VacuumScreen(
             Banner(state, onDismissMessage)
             val vacuum = state.vacuum
             if (vacuum == null) {
-                Text("No vacuum is set up on the backend.", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    if (state.vacuumChecked) "No vacuum is set up on the backend." else "Checking the vacuum…",
+                    style = MaterialTheme.typography.titleLarge,
+                )
                 return@Column
             }
             // Rooms only matter for a new clean.
             val choosing = vacuum.reachable && !state.vacuumBusy && vacuum.state != "cleaning" && vacuum.state != "paused"
-            if (vacuum.rooms.isNotEmpty()) RoomPicker(vacuum.rooms, state.vacuumRooms, choosing, onToggleRoom)
+            if (vacuum.rooms.isNotEmpty()) RoomPicker(vacuum.rooms, state.vacuumRooms, choosing, vacuum.state, onToggleRoom)
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 VacuumAction.entries.forEach { action ->
                     ActionCard(
@@ -146,11 +149,13 @@ private fun ActionCard(action: VacuumAction, lit: Boolean, enabled: Boolean, mod
 
 /** Lit cards are the rooms to clean, numbered by the order they were picked. */
 @Composable
-private fun RoomPicker(rooms: List<VacuumRoom>, chosen: List<Int>, enabled: Boolean, onToggle: (Int) -> Unit) {
+private fun RoomPicker(rooms: List<VacuumRoom>, chosen: List<Int>, enabled: Boolean, doing: String, onToggle: (Int) -> Unit) {
     Text(
-        when (chosen.size) {
-            0 -> "Whole home. Tap rooms to clean only those."
-            1 -> "1 room"
+        when {
+            doing == "cleaning" -> "Rooms can be picked after this clean."
+            doing == "paused" -> "Start resumes this clean."
+            chosen.isEmpty() -> "Whole home. Tap rooms to clean only those."
+            chosen.size == 1 -> "1 room"
             else -> "${chosen.size} rooms, in the order picked"
         },
         style = MaterialTheme.typography.titleMedium,

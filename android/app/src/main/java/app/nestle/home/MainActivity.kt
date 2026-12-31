@@ -150,7 +150,9 @@ class MainActivity : ComponentActivity() {
                                 onRooms = { screen = Screen.Rooms },
                                 onSettings = openSettings,
                             )
-                            Screen.Utilities -> DashboardScreen(
+                            Screen.Utilities -> {
+                              if (state.vacuum != null) WatchVacuum(viewModel, everyMs = 30_000)
+                              DashboardScreen(
                                 state = state,
                                 dayPart = dayPart,
                                 wifiConnected = wifi,
@@ -163,16 +165,9 @@ class MainActivity : ComponentActivity() {
                                 onVacuum = { screen = Screen.Vacuum },
                                 onBack = back,
                             )
+                            }
                             Screen.Vacuum -> {
-                                // Reading it is local and free, so keep it current while it is watched.
-                                LaunchedEffect(viewModel, lifecycle) {
-                                    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                                        while (true) {
-                                            viewModel.refreshVacuum().join()
-                                            delay(5_000)
-                                        }
-                                    }
-                                }
+                                WatchVacuum(viewModel, everyMs = 5_000)
                                 VacuumScreen(
                                     state = state,
                                     dayPart = dayPart,
@@ -228,6 +223,20 @@ class MainActivity : ComponentActivity() {
                         onDismiss = { addingPlug = false },
                     )
                   }
+                }
+            }
+        }
+    }
+
+    /** Reading the vacuum is local and free, so keep it current while it is on screen. */
+    @Composable
+    private fun WatchVacuum(viewModel: DashboardViewModel, everyMs: Long) {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(viewModel, lifecycle) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    viewModel.refreshVacuum().join()
+                    delay(everyMs)
                 }
             }
         }

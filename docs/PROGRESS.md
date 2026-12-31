@@ -5,6 +5,10 @@ Updated 2026-12-31.
 Done: app (demo and backend modes), Home, Utilities, Rooms and Add plug screens, Go backend, running the
 backend in Termux on the tablet, QA and security pass, unit and integration tests, README, Apache 2.0 license.
 
+QA pass (2026-12-31): added screen tests and vacuum integration tests; fixed a misleading room label during a
+clean, unconfirmed settings being accepted, a vanished room staying selected, a false "no vacuum" message while
+loading, and a stale Utilities card. Demo mode walked through on the tablet in a separate copy of the app.
+
 Checked against the real Tuya API: listing plugs and reading their state.
 
 Vacuum control (design and plan in `docs/superpowers/`): status, rooms, Start, Pause and Dock, built and tested.
@@ -16,6 +20,7 @@ Not yet verified:
 - Vacuum: checked live on 2026-12-31 (Storeroom only, fixed settings, Start, Pause, Dock). Not yet tried:
   resume, whole home, several rooms in order, and a full clean through the mopping pass.
 - Switching a real plug.
+- That the Utilities screen re-reads the vacuum every 30 seconds (no test covers it).
 - Backend start after a tablet reboot, and survival overnight.
 - Screen timeout expiry, the Wi-Fi indicator when disconnected, a 12-hour clock.
 

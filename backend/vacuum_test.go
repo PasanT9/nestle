@@ -207,6 +207,17 @@ func TestRefusedSettingStartsNothing(t *testing.T) {
 	}
 }
 
+func TestUnconfirmedSettingsStartNothing(t *testing.T) {
+	f := newFakeVacuum(t)
+	f.shortSet = true
+	if _, err := NewVacuum(f.client("")).Do(context.Background(), "start", nil); err == nil {
+		t.Fatal("expected a failure")
+	}
+	if got := actions(f); len(got) != 0 {
+		t.Fatal(got)
+	}
+}
+
 func TestResumingLeavesSettingsAlone(t *testing.T) {
 	f := newFakeVacuum(t)
 	f.status = 5

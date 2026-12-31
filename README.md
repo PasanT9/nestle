@@ -186,8 +186,9 @@ cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug
 cd backend && go vet ./... && go test -race ./...
 ```
 
-`scripts/integration-test.sh` runs the app's network client against the real backend with a fake Tuya.
-None of these touch real plugs or use any quota.
+The Android tests include the view model and the screens, drawn on the computer with Robolectric.
+`scripts/integration-test.sh` runs the app's network client against the real backend with a fake Tuya and a
+fake vacuum. None of these touch real devices or use any quota.
 
 ## License
 

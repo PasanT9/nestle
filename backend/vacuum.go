@@ -193,6 +193,9 @@ func (v *Vacuum) configure(ctx context.Context) error {
 	if err := v.miio.Call(ctx, "set_properties", wanted, &got); err != nil {
 		return err
 	}
+	if len(got) != len(wanted) {
+		return errRefused
+	}
 	for _, r := range got {
 		if r.Code != 0 {
 			return errRefused

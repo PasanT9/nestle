@@ -19,8 +19,8 @@ import (
 
 var (
 	errVacuumUnreachable = errors.New("The vacuum didn't answer. Check that it is on this Wi-Fi.")
-	errVacuumMute        = errors.New("The vacuum didn't answer the request. If this keeps happening, check VACUUM_TOKEN.")
-	errVacuumToken       = errors.New("The vacuum's reply couldn't be read. Check VACUUM_TOKEN.")
+	errVacuumMute        = errors.New("The vacuum didn't answer the request. If this keeps happening, check the vacuum token in the backend settings.")
+	errVacuumToken       = errors.New("The vacuum's reply couldn't be read. Check the vacuum token in the backend settings.")
 )
 
 const headerSize = 32
@@ -102,7 +102,7 @@ func (m *Miio) Call(ctx context.Context, method string, params, result any) erro
 			if json.Unmarshal(plain, &reply) != nil || reply.ID != m.requestID {
 				continue // a late reply to an earlier request
 			}
-			if reply.Error != nil || json.Unmarshal(reply.Result, result) != nil {
+			if (reply.Error != nil && string(reply.Error) != "null") || json.Unmarshal(reply.Result, result) != nil {
 				return errRefused
 			}
 			return nil

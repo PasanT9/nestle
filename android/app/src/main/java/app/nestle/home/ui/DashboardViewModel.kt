@@ -38,6 +38,8 @@ data class UiState(
     val readFailed: Boolean = false,
     /** Null when no vacuum is set up. */
     val vacuum: Vacuum? = null,
+    /** The backend has said whether there is a vacuum. */
+    val vacuumChecked: Boolean = false,
     val vacuumBusy: Boolean = false,
     /** Rooms picked for the next clean, in the order tapped. Empty means the whole home. */
     val vacuumRooms: List<Int> = emptyList(),
@@ -196,7 +198,12 @@ class DashboardViewModel(
         }
     }
 
-    private fun show(vacuum: Vacuum) = _state.update { it.copy(vacuum = vacuum.takeIf { v -> v.configured }) }
+    private fun show(vacuum: Vacuum) = _state.update { state ->
+        // A room that left the map has no card to untick it, and every Start would be refused.
+        val rooms = if (vacuum.rooms.isEmpty()) state.vacuumRooms
+        else state.vacuumRooms.filter { id -> vacuum.rooms.any { it.id == id } }
+        state.copy(vacuum = vacuum.takeIf { it.configured }, vacuumChecked = true, vacuumRooms = rooms)
+    }
 
     fun customize(id: String, customization: Customization) = updateSettings {
         it.copy(customizations = it.customizations + (id to customization))

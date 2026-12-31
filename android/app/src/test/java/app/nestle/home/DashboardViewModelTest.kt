@@ -338,4 +338,28 @@ class DashboardViewModelTest {
         assertEquals(emptyList<Int>(), controller.sentRooms)
         assertEquals(listOf(7), vm.state.value.vacuumRooms)
     }
+
+    @Test fun aRoomThatLeavesTheMapIsNoLongerChosen() {
+        controller.robot = controller.robot.copy(rooms = listOf(VacuumRoom(7, "Kitchen"), VacuumRoom(3, "Hall")))
+        val vm = loaded()
+        listOf(7, 3).forEach(vm::toggleVacuumRoom)
+        controller.robot = controller.robot.copy(rooms = listOf(VacuumRoom(3, "Hall")))
+        vm.refreshVacuum()
+        assertEquals(listOf(3), vm.state.value.vacuumRooms)
+        // A reading without any rooms says nothing about the map.
+        controller.robot = controller.robot.copy(rooms = emptyList())
+        vm.refreshVacuum()
+        assertEquals(listOf(3), vm.state.value.vacuumRooms)
+    }
+
+    @Test fun aMissingVacuumIsOnlyReportedOnceItWasRead() {
+        controller.vacuumFailure = "no answer"
+        val vm = loaded()
+        assertFalse(vm.state.value.vacuumChecked)
+        controller.vacuumFailure = null
+        controller.robot = Vacuum(configured = false)
+        vm.refreshVacuum()
+        assertTrue(vm.state.value.vacuumChecked)
+        assertNull(vm.state.value.vacuum)
+    }
 }

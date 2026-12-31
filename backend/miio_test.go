@@ -39,6 +39,8 @@ type fakeVacuum struct {
 	staleFirst bool   // sends a late reply to an older request before the real one
 	drop       int    // number of replies to lose before answering
 	refuseSet  bool   // rejects a setting change
+	shortSet   bool   // answers a setting change with no results
+	nullError  bool   // puts "error": null in replies
 	rooms      string // the room-information property
 }
 
@@ -127,7 +129,11 @@ func (f *fakeVacuum) handle(packet []byte) [][]byte {
 	if f.staleFirst {
 		replies = append(replies, seal(map[string]any{"id": req.ID - 1, "result": "old"}))
 	}
-	return append(replies, seal(map[string]any{"id": req.ID, "result": f.result(req)}))
+	reply := map[string]any{"id": req.ID, "result": f.result(req)}
+	if f.nullError {
+		reply["error"] = nil
+	}
+	return append(replies, seal(reply))
 }
 
 func (f *fakeVacuum) result(req vacRequest) any {
@@ -155,7 +161,16 @@ func (f *fakeVacuum) result(req vacRequest) any {
 		if f.refuseSet {
 			code = -4004
 		}
-		return []map[string]any{{"code": code}}
+		var wanted []any
+		json.Unmarshal(req.Params, &wanted)
+		out := []map[string]any{}
+		for range wanted {
+			out = append(out, map[string]any{"code": code})
+		}
+		if f.shortSet {
+			return out[:0]
+		}
+		return out
 	case "action":
 		return map[string]any{"code": 0}
 	}
@@ -235,5 +250,13 @@ func TestLostReplyIsNotResent(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	if n := len(f.requests()); n != 1 {
 		t.Fatalf("request sent %d times", n)
+	}
+}
+
+func TestANullErrorIsNotARefusal(t *testing.T) {
+	f := newFakeVacuum(t)
+	f.nullError = true
+	if out, err := ping(f.client("127.0.0.1")); err != nil || out != "pong" {
+		t.Fatal(out, err)
 	}
 }
