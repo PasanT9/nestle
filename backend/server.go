@@ -8,7 +8,7 @@ import (
 )
 
 // NewServer is the API the tablet app uses. Every route needs the shared app token.
-func NewServer(svc *Service, usage *Usage, token string) http.Handler {
+func NewServer(svc *Service, usage *Usage, vac *Vacuum, token string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/devices", func(w http.ResponseWriter, r *http.Request) {
 		snapshot, err := svc.Devices(r.Context(), r.URL.Query().Get("refresh") == "true")
@@ -34,6 +34,30 @@ func NewServer(svc *Service, usage *Usage, token string) http.Handler {
 		respond(w, map[string]any{"ok": ok, "message": message, "lastSuccessAt": last}, nil)
 	})
 
+	mux.HandleFunc("GET /v1/vacuum", func(w http.ResponseWriter, r *http.Request) {
+		if vac == nil {
+			respond(w, VacuumStatus{}, nil)
+			return
+		}
+		respond(w, vac.Status(r.Context()), nil)
+	})
+	mux.HandleFunc("POST /v1/vacuum", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Action string
+			Rooms  []int
+		}
+		json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body)
+		switch {
+		case body.Action != "start" && body.Action != "pause" && body.Action != "dock":
+			respond(w, nil, errBadAction)
+		case vac == nil:
+			respond(w, nil, errNoVacuum)
+		default:
+			status, err := vac.Do(r.Context(), body.Action, body.Rooms)
+			respond(w, status, err)
+		}
+	})
+
 	want := []byte("Bearer " + token)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), want) != 1 {
@@ -55,7 +79,9 @@ func powerBody(w http.ResponseWriter, r *http.Request) (on, ok bool) {
 
 func respond(w http.ResponseWriter, v any, err error) {
 	switch {
-	case errors.Is(err, errNoSuchPlug):
+	case errors.Is(err, errBadAction), errors.Is(err, errBadRoom):
+		reply(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+	case errors.Is(err, errNoSuchPlug), errors.Is(err, errNoVacuum):
 		reply(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 	case errors.Is(err, errOffline):
 		reply(w, http.StatusConflict, map[string]string{"error": err.Error()})

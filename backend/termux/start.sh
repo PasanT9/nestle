@@ -2,7 +2,8 @@
 # Runs the Nestle backend on the tablet, reachable only from the tablet itself.
 cd "$HOME/nestle" || exit 1
 [ -f .env ] || exit 1
-pgrep -x nestle-backend >/dev/null && exit 0
+# Match the command line: "pgrep -x" finds nothing on some tablets.
+pgrep -f '^\./nestle-backend$' >/dev/null && exit 0
 termux-wake-lock
 while true; do
   set -a; . ./.env; set +a

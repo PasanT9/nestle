@@ -1,5 +1,6 @@
 package app.nestle.home.data
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -32,3 +33,28 @@ data class ApiUsage(val month: String, val calls: Int, val quota: Int) {
 
 @Serializable
 data class Diagnostics(val ok: Boolean, val message: String, val lastSuccessAt: Long = 0)
+
+/** The robot vacuum as the backend reports it. */
+@Serializable
+data class Vacuum(
+    /** False when no vacuum is set up, so the app shows none. */
+    val configured: Boolean,
+    val reachable: Boolean = false,
+    /** cleaning, paused, returning, docked, idle, busy or error. */
+    val state: String = "",
+    val battery: Int? = null,
+    /** Why it can't be reached. */
+    val error: String? = null,
+    /** Rooms on the vacuum's saved map. */
+    val rooms: List<VacuumRoom> = emptyList(),
+)
+
+@Serializable
+data class VacuumRoom(val id: Int, val name: String)
+
+@Serializable
+enum class VacuumAction {
+    @SerialName("start") Start,
+    @SerialName("pause") Pause,
+    @SerialName("dock") Dock,
+}

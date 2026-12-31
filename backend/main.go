@@ -46,6 +46,10 @@ func run() error {
 	if err != nil || quota <= 0 {
 		return errors.New("TUYA_MONTHLY_QUOTA must be a positive number")
 	}
+	vacuum, err := vacuumFromEnv(os.Getenv("VACUUM_ID"), os.Getenv("VACUUM_TOKEN"), os.Getenv("VACUUM_IP"))
+	if err != nil {
+		return err
+	}
 	dir := env("DATA_DIR", "data")
 	usage := NewUsage(filepath.Join(dir, "usage.json"), quota, time.Now)
 	client := NewTuyaClient(os.Getenv("TUYA_BASE_URL"), os.Getenv("TUYA_ACCESS_ID"), os.Getenv("TUYA_ACCESS_SECRET"), usage)
@@ -53,7 +57,7 @@ func run() error {
 
 	server := &http.Server{
 		Addr:              listenAddr(os.Getenv("LISTEN_ADDR")),
-		Handler:           NewServer(service, usage, token),
+		Handler:           NewServer(service, usage, vacuum, token),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      90 * time.Second, // "all on" with retries takes a while

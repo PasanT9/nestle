@@ -43,6 +43,29 @@ private class FakeController : DeviceController {
     override suspend fun setAll(on: Boolean): List<PowerResult> { gateAll?.await(); check(); return results }
     override suspend fun usage(): ApiUsage { usageReads++; return usage }
     override suspend fun diagnostics() = Diagnostics(true, "ok")
+
+    var robot = Vacuum(configured = true, reachable = true, state = "docked", battery = 90)
+    var vacuumFailure: String? = null
+    var vacuumReadGate: CompletableDeferred<Unit>? = null
+    var vacuumGate: CompletableDeferred<Unit>? = null
+    var vacuumActions = 0
+    var vacuumReads = 0
+    override suspend fun vacuum(): Vacuum {
+        vacuumReads++
+        val seen = robot // What the vacuum said when the read started.
+        vacuumReadGate?.await()
+        vacuumFailure?.let { throw ControllerException(it) }
+        return seen
+    }
+    var sentRooms = emptyList<Int>()
+    override suspend fun vacuumAction(action: VacuumAction, rooms: List<Int>): Vacuum {
+        sentRooms = rooms
+        vacuumActions++
+        vacuumGate?.await()
+        vacuumFailure?.let { throw ControllerException(it) }
+        robot = robot.copy(state = "cleaning")
+        return robot
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -235,5 +258,84 @@ class DashboardViewModelTest {
         assertFalse(connectionChanged("http://127.0.0.1:8090/", "", saved = "127.0.0.1:8090"))
         assertTrue(connectionChanged("127.0.0.1:8091", "", saved = "127.0.0.1:8090"))
         assertTrue(connectionChanged("127.0.0.1:8090", "abc", saved = "127.0.0.1:8090"))
+    }
+
+    @Test fun noVacuumIsShownWhenNoneIsSetUp() {
+        controller.robot = Vacuum(configured = false)
+        assertNull(loaded().state.value.vacuum)
+    }
+
+    @Test fun aFailedPlugReadStillShowsTheVacuum() {
+        controller.failure = "Tuya is down."
+        assertEquals("docked", loaded().state.value.vacuum!!.state)
+    }
+
+    @Test fun aFailedVacuumReadMarksItUnreachableAndLeavesThePlugsAlone() {
+        val vm = loaded()
+        controller.vacuumFailure = "Timed out."
+        vm.refreshVacuum()
+        val state = vm.state.value
+        assertFalse(state.vacuum!!.reachable)
+        assertEquals("Timed out.", state.vacuum!!.error)
+        assertFalse(state.readFailed)
+        assertNull(state.message)
+        assertEquals(2, state.plugs.size)
+    }
+
+    @Test fun aVacuumCommandIsBusyAndIgnoresASecondTap() {
+        val vm = loaded()
+        controller.vacuumGate = CompletableDeferred()
+        vm.vacuumCommand(VacuumAction.Start)
+        assertTrue(vm.state.value.vacuumBusy)
+        vm.vacuumCommand(VacuumAction.Start)
+        assertEquals(1, controller.vacuumActions)
+        controller.vacuumGate!!.complete(Unit)
+        assertFalse(vm.state.value.vacuumBusy)
+        assertEquals("cleaning", vm.state.value.vacuum!!.state)
+    }
+
+    @Test fun aFailedVacuumCommandExplainsAndReadsAgain() {
+        val vm = loaded()
+        val reads = controller.vacuumReads
+        controller.vacuumFailure = "The vacuum refused the request."
+        vm.vacuumCommand(VacuumAction.Dock)
+        assertEquals("The vacuum refused the request.", vm.state.value.message)
+        assertFalse(vm.state.value.vacuumBusy)
+        assertEquals(reads + 1, controller.vacuumReads)
+    }
+
+    @Test fun aReadStartedBeforeACommandDoesNotOverwriteIt() {
+        val vm = loaded()
+        val gate = CompletableDeferred<Unit>()
+        controller.vacuumReadGate = gate
+        vm.refreshVacuum()
+        vm.vacuumCommand(VacuumAction.Start)
+        gate.complete(Unit)
+        assertEquals("cleaning", vm.state.value.vacuum!!.state)
+    }
+
+    @Test fun chosenRoomsGoWithStartInTheOrderTappedThenClear() {
+        val vm = loaded()
+        listOf(7, 3, 5, 5).forEach(vm::toggleVacuumRoom)
+        assertEquals(listOf(7, 3), vm.state.value.vacuumRooms)
+        vm.vacuumCommand(VacuumAction.Start)
+        assertEquals(listOf(7, 3), controller.sentRooms)
+        assertEquals(emptyList<Int>(), vm.state.value.vacuumRooms)
+    }
+
+    @Test fun aFailedStartKeepsTheChosenRooms() {
+        val vm = loaded()
+        vm.toggleVacuumRoom(7)
+        controller.vacuumFailure = "The vacuum refused the request."
+        vm.vacuumCommand(VacuumAction.Start)
+        assertEquals(listOf(7), vm.state.value.vacuumRooms)
+    }
+
+    @Test fun dockSendsNoRooms() {
+        val vm = loaded()
+        vm.toggleVacuumRoom(7)
+        vm.vacuumCommand(VacuumAction.Dock)
+        assertEquals(emptyList<Int>(), controller.sentRooms)
+        assertEquals(listOf(7), vm.state.value.vacuumRooms)
     }
 }

@@ -1,9 +1,11 @@
 # Nestle
 
-A landscape smart home dashboard for a Samsung Galaxy tablet that controls Tuya smart plugs.
+A landscape smart home dashboard for a Samsung Galaxy tablet that controls Tuya smart plugs and, optionally, a
+Xiaomi robot vacuum.
 
 - `android/` is the app (Kotlin, Jetpack Compose, Material 3).
-- `backend/` is a small Go server. It alone holds the Tuya client secret and talks to Tuya.
+- `backend/` is a small Go server. It alone holds the Tuya client secret and the vacuum token, and is the only
+  part that talks to Tuya or the vacuum.
 - The backend can run on the tablet itself, so no computer or cloud server is needed.
 
 The app starts in **demo mode** with three simulated plugs, so you can try it without any of the Tuya setup below.
@@ -41,7 +43,8 @@ Auto Blocker can block this too.
 The home screen offers **Utilities** (every plug, **All on** and **All off**) and **Rooms** (create,
 rename and delete rooms, and choose which plugs are in each). Names, rooms and icons stay on the tablet.
 
-**Add plug** sets up a plug the app has not seen set up before. It cannot pair new hardware: pair the plug in
+A newly paired plug appears on its own once the backend can see it. The **+** button names it and puts it in a
+room. The app cannot pair new hardware: pair the plug in
 Smart Life first, then in the Tuya console under **Devices > All Devices** change its permission from **Read**
 to **Controllable**. The free plan limits how many devices can be controllable.
 
@@ -68,6 +71,18 @@ first, then:
 
 Run `deploy.sh` again to update the backend. The scripts use `adb` from your `PATH`; set `ADB` to override.
 
+## Robot vacuum (optional)
+
+Nestle can show a Xiaomi Robot Vacuum S40 Pro (`xiaomi.vacuum.ov71gl`) under **Utilities**, with its battery,
+status, rooms, Start, Pause and Dock. Pick rooms before Start to clean only those, in that order. Every new
+clean is vacuum then mop, strong suction, water level 3, careful route. The backend talks to it directly over Wi-Fi, so **the machine running the
+backend must be on the same network**. Away from it, only the vacuum stops working, and no Tuya quota is used.
+
+Set `VACUUM_ID` (the numeric device ID) and `VACUUM_TOKEN` in `backend/.env`. A tool such as
+[Xiaomi Cloud Tokens Extractor](https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor) lists both.
+It is third-party and signs in to your Xiaomi account. The vacuum is found automatically; `VACUUM_IP` is an
+optional address to try first. If macOS's firewall blocks discovery when running on a Mac, set `VACUUM_IP`.
+
 ## Security
 
 - On the tablet the backend listens on `127.0.0.1` only, so nothing else on your network can reach it. Every
@@ -80,6 +95,8 @@ Run `deploy.sh` again to update the backend. The scripts use `adb` from your `PA
   your settings file only at a random path, once, and closes the port afterwards.
 - Another app on the tablet that takes port 8090 before the backend starts would receive the token the app
   sends. Don't install apps you don't trust on the wall tablet.
+- The vacuum token in the same `.env` lets anyone on your Wi-Fi control the vacuum. Keep it as private as the
+  Tuya secret.
 - If the token or secret may have leaked, make a new token, reset the Access Secret in the Tuya console, and
   run `send-env.sh` again (stop the old backend first).
 

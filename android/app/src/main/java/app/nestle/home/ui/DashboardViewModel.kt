@@ -36,6 +36,11 @@ data class UiState(
     val diagnostics: Diagnostics? = null,
     /** The latest attempt to read the plugs failed. */
     val readFailed: Boolean = false,
+    /** Null when no vacuum is set up. */
+    val vacuum: Vacuum? = null,
+    val vacuumBusy: Boolean = false,
+    /** Rooms picked for the next clean, in the order tapped. Empty means the whole home. */
+    val vacuumRooms: List<Int> = emptyList(),
     val settings: AppSettings = AppSettings(),
 )
 
@@ -61,6 +66,7 @@ class DashboardViewModel(
     private var devices = emptyList<Device>()
     private var busy = emptySet<String>()
     private var refreshJob: Job? = null
+    private var vacuumRead: Job? = null
     /** The message left by the last failed read, so a later good read can take it down. */
     private var readError: String? = null
     /** Parent of all work on the current controller, so a switch can drop it in one go. */
@@ -70,6 +76,7 @@ class DashboardViewModel(
     val state: StateFlow<UiState> = _state
 
     fun refresh(force: Boolean = false): Job {
+        refreshVacuum() // Separate, so that neither waits for or fails with the other.
         refreshJob?.takeIf { it.isActive }?.let { return it }
         return run {
             _state.update { it.copy(loading = true) }
@@ -151,6 +158,46 @@ class DashboardViewModel(
         }
     }
 
+    fun refreshVacuum(): Job {
+        vacuumRead?.takeIf { it.isActive }?.let { return it }
+        return run {
+            // The command in flight reports the newer state.
+            if (_state.value.vacuumBusy) return@run
+            try {
+                show(controller.vacuum())
+            } catch (e: ControllerException) {
+                // The plug read explains a backend that is down, so say nothing here.
+                _state.update { it.copy(vacuum = it.vacuum?.copy(reachable = false, error = e.message)) }
+            }
+        }.also { vacuumRead = it }
+    }
+
+    fun toggleVacuumRoom(id: Int) =
+        _state.update { it.copy(vacuumRooms = if (id in it.vacuumRooms) it.vacuumRooms - id else it.vacuumRooms + id) }
+
+    fun vacuumCommand(action: VacuumAction) {
+        if (_state.value.vacuum == null || _state.value.vacuumBusy) return
+        vacuumRead?.cancel() // It would report the state from before this command.
+        _state.update { it.copy(vacuumBusy = true) }
+        run {
+            var done = false
+            try {
+                val rooms = if (action == VacuumAction.Start) _state.value.vacuumRooms else emptyList()
+                show(controller.vacuumAction(action, rooms))
+                done = true
+                // A wall tablet shouldn't remember a choice for whoever presses Start next.
+                if (action == VacuumAction.Start) _state.update { it.copy(vacuumRooms = emptyList()) }
+            } catch (e: ControllerException) {
+                say(e.message.orEmpty())
+            } finally {
+                _state.update { it.copy(vacuumBusy = false) }
+            }
+            if (!done) refreshVacuum()
+        }
+    }
+
+    private fun show(vacuum: Vacuum) = _state.update { it.copy(vacuum = vacuum.takeIf { v -> v.configured }) }
+
     fun customize(id: String, customization: Customization) = updateSettings {
         it.copy(customizations = it.customizations + (id to customization))
     }
@@ -191,6 +238,7 @@ class DashboardViewModel(
     fun reconnect() {
         session.cancelChildren()
         refreshJob = null
+        vacuumRead = null
         controller = controllerFor(_state.value.settings)
         devices = emptyList()
         busy = emptySet()

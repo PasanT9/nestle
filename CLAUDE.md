@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**Nestle** is a native Android smart home dashboard, optimized for Samsung tablets, initially controlling three Tuya smart plugs.
+**Nestle** is a native Android smart home dashboard, optimized for Samsung tablets, controlling Tuya smart plugs and a Xiaomi robot vacuum.
 
 ## Commands
 
@@ -18,10 +18,10 @@ Backend, from `backend/`:
 ## Stack and boundaries
 
 - Android app: Kotlin, Jetpack Compose, Material 3, MVVM.
-- Backend: Go, the only component that talks to the Tuya Cloud API.
+- Backend: Go, the only component that talks to the Tuya Cloud API, and to the vacuum (miIO over the LAN).
 - Priorities: simplicity, security, maintainability, and room for local device control later.
-- Tuya credentials and request signing stay in the backend: never in the app, the repository or logs.
-- Keep Tuya cloud details out of UI and ViewModel code, so local control can be added later. `DeviceController` is the seam for that; add no LAN code until asked.
+- Tuya credentials, request signing and the vacuum token stay in the backend: never in the app, the repository or logs.
+- Keep Tuya cloud details out of UI and ViewModel code, so local control can be added later. `DeviceController` is the seam for that. The vacuum is the only LAN control so far; add none for plugs until asked.
 
 ## Skills
 

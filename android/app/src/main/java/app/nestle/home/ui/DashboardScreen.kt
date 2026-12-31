@@ -52,6 +52,7 @@ fun DashboardScreen(
     onSettings: () -> Unit,
     onDismissMessage: () -> Unit,
     onAddPlug: () -> Unit,
+    onVacuum: () -> Unit,
     onBack: () -> Unit,
 ) {
     Row(Modifier.fillMaxSize().padding(32.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
@@ -66,6 +67,9 @@ fun DashboardScreen(
             ScreenHeader("Utilities", onBack) {
                 StatusText(state)
                 WifiIcon(wifiConnected)
+                // New plugs show up by themselves; this only names one and places it.
+                RoundButton(onAddPlug) { Icon(painterResource(R.drawable.ic_add), "Add plug", Modifier.size(26.dp)) }
+                Spacer(Modifier.width(12.dp))
                 RoundButton(onRefresh, enabled = !state.loading) {
                     if (state.loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     else Icon(painterResource(R.drawable.ic_refresh), "Refresh", Modifier.size(26.dp))
@@ -74,7 +78,7 @@ fun DashboardScreen(
                 RoundButton(onSettings) { Icon(painterResource(R.drawable.ic_settings), "Settings", Modifier.size(26.dp)) }
             }
             Banner(state, onDismissMessage)
-            PlugGrid(state.plugs, onToggle, Modifier.weight(1f), addLabel = "Add plug", onAdd = onAddPlug)
+            PlugGrid(state.plugs, onToggle, Modifier.weight(1f), vacuum = state.vacuum, onVacuum = onVacuum)
         }
     }
 }

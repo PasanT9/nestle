@@ -1,13 +1,20 @@
 # Progress
 
-Updated 2026-12-29.
+Updated 2026-12-31.
 
 Done: app (demo and backend modes), Home, Utilities, Rooms and Add plug screens, Go backend, running the
 backend in Termux on the tablet, QA and security pass, unit and integration tests, README, Apache 2.0 license.
 
 Checked against the real Tuya API: listing plugs and reading their state.
 
+Vacuum control (design and plan in `docs/superpowers/`): status, rooms, Start, Pause and Dock, built and tested.
+
+Checked on the tablet (2026-12-31): discovery without `VACUUM_IP`, the Vacuum card and screen.
+Fixed there: the Termux scripts never restarted a running backend (`pgrep -x` matched nothing).
+
 Not yet verified:
+- Vacuum: checked live on 2026-12-31 (Storeroom only, fixed settings, Start, Pause, Dock). Not yet tried:
+  resume, whole home, several rooms in order, and a full clean through the mopping pass.
 - Switching a real plug.
 - Backend start after a tablet reboot, and survival overnight.
 - Screen timeout expiry, the Wi-Fi indicator when disconnected, a 12-hour clock.

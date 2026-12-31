@@ -266,7 +266,7 @@ func TestSetAllReportsEachPlug(t *testing.T) {
 
 func TestAPIRequiresTheAppToken(t *testing.T) {
 	r := newRig(t)
-	api := NewServer(r.svc, r.usage, testToken)
+	api := NewServer(r.svc, r.usage, nil, testToken)
 	request := func(method, path, auth, body string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest(method, path, bytes.NewBufferString(body))

@@ -14,4 +14,4 @@ go build -o "$HOME/nestle/nestle-backend" .
 curl -sSf -o "$HOME/.termux/boot/nestle" "$1/start.sh"
 chmod 700 "$HOME/.termux/boot/nestle"
 # Restart a running backend; the loop in start.sh picks up the new build.
-pkill -x nestle-backend || true
+pkill -f '^\./nestle-backend$' || true

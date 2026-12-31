@@ -36,6 +36,6 @@ s.server_close()
 ' "$env_file" "$nonce" &
 server=$!
 sleep 1
-type_in_termux "mkdir -p ~/nestle && cd ~/nestle && curl -sfo .env 127.0.0.1:8766/$nonce && chmod 600 .env && (nohup sh ~/.termux/boot/nestle >/dev/null 2>&1 &)"
+type_in_termux "mkdir -p ~/nestle && cd ~/nestle && curl -sfo .env 127.0.0.1:8766/$nonce && chmod 600 .env && (pkill -f boot/nestle$; pkill -f nestle-backend$; sleep 1; nohup sh ~/.termux/boot/nestle >/dev/null 2>&1 &)"
 wait $server
 echo "Copied. The backend is starting on the tablet."

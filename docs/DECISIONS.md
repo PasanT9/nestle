@@ -34,3 +34,15 @@ Rejected: AWS EC2 (not free for long, exposes heater control to the internet).
 ## 2026-12-29: listen on 127.0.0.1 unless configured
 
 The backend speaks plain HTTP, so reaching it from the network is now an explicit `LISTEN_ADDR` choice.
+
+## 2026-12-31: control the vacuum over the local network
+
+LAN control was requested for the Xiaomi S40 Pro, which has no official public cloud API. The Go backend speaks
+miIO itself (standard library only). The vacuum is found by device ID because the Starlink router offers no IP
+reservation. Cost: the backend must be on the vacuum's Wi-Fi. Rejected: Home Assistant (another service to
+keep running), Xiaomi's unofficial cloud (needs the account login).
+
+## 2026-12-31: one fixed way to clean
+
+Requested: the tablet only chooses rooms. Every new clean is vacuum then mop, strong suction, water level 3 and
+the careful route, overriding what was last set in the Xiaomi app. Cost: changing this needs a code change.

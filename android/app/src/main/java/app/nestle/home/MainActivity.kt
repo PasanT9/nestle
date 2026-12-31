@@ -47,13 +47,14 @@ import app.nestle.home.ui.RoomsScreen
 import app.nestle.home.ui.DashboardViewModel
 import app.nestle.home.ui.NestleTheme
 import app.nestle.home.ui.SettingsScreen
+import app.nestle.home.ui.VacuumScreen
 import app.nestle.home.ui.SkyBackground
 import app.nestle.home.ui.rememberDayPart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
 
-private enum class Screen { Home, Utilities, Rooms, Room, Settings }
+private enum class Screen { Home, Utilities, Rooms, Room, Settings, Vacuum }
 
 class MainActivity : ComponentActivity() {
     private val touches = MutableStateFlow(0L)
@@ -132,6 +133,7 @@ class MainActivity : ComponentActivity() {
                         screen = when (screen) {
                             Screen.Settings -> beforeSettings
                             Screen.Room -> Screen.Rooms
+                            Screen.Vacuum -> Screen.Utilities
                             else -> Screen.Home
                         }
                     }
@@ -158,8 +160,29 @@ class MainActivity : ComponentActivity() {
                                 onSettings = openSettings,
                                 onDismissMessage = viewModel::dismissMessage,
                                 onAddPlug = { addingPlug = true },
+                                onVacuum = { screen = Screen.Vacuum },
                                 onBack = back,
                             )
+                            Screen.Vacuum -> {
+                                // Reading it is local and free, so keep it current while it is watched.
+                                LaunchedEffect(viewModel, lifecycle) {
+                                    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                                        while (true) {
+                                            viewModel.refreshVacuum().join()
+                                            delay(5_000)
+                                        }
+                                    }
+                                }
+                                VacuumScreen(
+                                    state = state,
+                                    dayPart = dayPart,
+                                    wifiConnected = wifi,
+                                    onAction = viewModel::vacuumCommand,
+                                    onToggleRoom = viewModel::toggleVacuumRoom,
+                                    onDismissMessage = viewModel::dismissMessage,
+                                    onBack = back,
+                                )
+                            }
                             Screen.Rooms -> RoomsScreen(
                                 state = state,
                                 onOpen = { room = it; screen = Screen.Room },

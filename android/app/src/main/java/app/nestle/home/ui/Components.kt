@@ -36,19 +36,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nestle.home.R
+import app.nestle.home.data.Vacuum
 import kotlinx.coroutines.delay
 import java.util.Date
 import kotlin.math.roundToInt
 
-/** Square plug cards, three to a row, with an optional tile after the last one. */
+/** Square plug cards, three to a row, then the vacuum if there is one. */
 @Composable
 internal fun PlugGrid(
     plugs: List<PlugUi>,
     onToggle: (String) -> Unit,
     modifier: Modifier = Modifier,
     columns: Int = 3,
-    addLabel: String? = null,
-    onAdd: () -> Unit = {},
+    vacuum: Vacuum? = null,
+    onVacuum: () -> Unit = {},
 ) {
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -62,7 +63,7 @@ internal fun PlugGrid(
         modifier = modifier,
     ) {
         items(plugs, key = { it.id }) { PlugCard(it, Modifier.aspectRatio(1f)) { if (ready) onToggle(it.id) } }
-        if (addLabel != null) item(key = "add") { AddTile(addLabel, onAdd) }
+        if (vacuum != null) item(key = "vacuum") { VacuumCard(vacuum, Modifier.aspectRatio(1f), onVacuum) }
     }
 }
 
@@ -170,85 +171,108 @@ private fun Notice(text: String, onDismiss: (() -> Unit)?) {
     }
 }
 
-/** The whole card is the switch. A plug that is on glows like a lit lamp. */
+/** A square glass card that glows like a lit lamp when what it stands for is on. */
 @Composable
-internal fun PlugCard(plug: PlugUi, modifier: Modifier, onToggle: () -> Unit) {
-    val lit = plug.on && plug.online
+internal fun GlowCard(
+    lit: Boolean,
+    modifier: Modifier,
+    interaction: MutableInteractionSource,
+    dimmed: Boolean = false,
+    body: @Composable ColumnScope.() -> Unit,
+) {
     val glow by animateFloatAsState(if (lit) 1f else 0f, tween(500), label = "glow")
     val content by animateColorAsState(if (lit) OnFilament else MaterialTheme.colorScheme.onSurface, tween(500), label = "content")
-    val off = glass()
-    val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.975f else 1f, label = "press")
-    val shape = RoundedCornerShape(32.dp)
 
     Surface(
-        color = off,
+        color = glass(),
         contentColor = content,
-        shape = shape,
+        shape = RoundedCornerShape(32.dp),
         border = BorderStroke(1.dp, Color.White.copy(alpha = if (lit) 0.5f else 0.14f)),
-        modifier = modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .toggleable(
-                value = plug.on,
-                interactionSource = interaction,
-                indication = null,
-                enabled = !plug.busy,
-                role = Role.Switch,
-                onValueChange = { onToggle() },
-            ),
+        modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.then(modifier),
     ) {
         Box(
             Modifier.fillMaxSize().drawBehind {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFFFFDC7A), Color(0xFFFF9D4D))), alpha = glow)
             },
         ) {
-            Column(Modifier.fillMaxSize().padding(20.dp).alpha(if (plug.online) 1f else 0.5f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(content.copy(alpha = 0.1f)),
-                        Alignment.Center,
-                    ) { Icon(painterResource(plug.icon.drawable), null, Modifier.size(28.dp)) }
-                    if (plug.room.isNotBlank()) {
-                        Text(
-                            plug.room,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 14.dp),
-                        )
-                    }
-                }
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-                    PowerButton(plug, lit, content, minOf(maxWidth, maxHeight, 140.dp))
-                }
-                Text(plug.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                val power = plug.powerWatts?.takeIf { lit }?.let { " at ${it.roundToInt()} W" }.orEmpty()
-                Text(
-                    when {
-                        !plug.online -> "Offline"
-                        plug.on -> "On$power"
-                        else -> "Off"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = content.copy(alpha = 0.75f),
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
+            Column(
+                Modifier.fillMaxSize().padding(20.dp).alpha(if (dimmed) 0.5f else 1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                content = body,
+            )
         }
     }
 }
 
-/** A round button inside two soft rings, which brighten when the plug is on. */
+/** The icon at the top of a card. */
 @Composable
-private fun PowerButton(plug: PlugUi, lit: Boolean, content: Color, size: Dp) {
-    val face by animateColorAsState(if (lit) Color(0xFFFFF7E6) else content.copy(alpha = 0.08f), tween(500), label = "face")
-    Box(Modifier.size(size).background(content.copy(alpha = 0.04f), CircleShape).padding(size * 0.09f)) {
-        Box(Modifier.fillMaxSize().background(content.copy(alpha = 0.06f), CircleShape).padding(size * 0.09f)) {
-            Box(Modifier.fillMaxSize().background(face, CircleShape), Alignment.Center) {
+internal fun IconChip(icon: Int) = Box(
+    Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(LocalContentColor.current.copy(alpha = 0.1f)),
+    Alignment.Center,
+) { Icon(painterResource(icon), null, Modifier.size(28.dp)) }
+
+/** The whole card is the switch. */
+@Composable
+internal fun PlugCard(plug: PlugUi, modifier: Modifier, onToggle: () -> Unit) {
+    val lit = plug.on && plug.online
+    val interaction = remember { MutableInteractionSource() }
+    GlowCard(
+        lit,
+        modifier.toggleable(
+            value = plug.on,
+            interactionSource = interaction,
+            indication = null,
+            enabled = !plug.busy,
+            role = Role.Switch,
+            onValueChange = { onToggle() },
+        ),
+        interaction,
+        dimmed = !plug.online,
+    ) {
+        val content = LocalContentColor.current
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconChip(plug.icon.drawable)
+            if (plug.room.isNotBlank()) {
+                Text(
+                    plug.room,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 14.dp),
+                )
+            }
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+            RingButton(lit, minOf(maxWidth, maxHeight, 140.dp)) { size ->
                 if (plug.busy) CircularProgressIndicator(Modifier.size(size * 0.22f), color = content, strokeWidth = 3.dp)
                 else Icon(painterResource(R.drawable.ic_power), null, Modifier.size(size * 0.24f))
             }
+        }
+        Text(plug.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        val power = plug.powerWatts?.takeIf { lit }?.let { " at ${it.roundToInt()} W" }.orEmpty()
+        Text(
+            when {
+                !plug.online -> "Offline"
+                plug.on -> "On$power"
+                else -> "Off"
+            },
+            style = MaterialTheme.typography.titleMedium,
+            color = content.copy(alpha = 0.75f),
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+/** A round button inside two soft rings, which brighten when the card is lit. */
+@Composable
+internal fun RingButton(lit: Boolean, size: Dp, center: @Composable (Dp) -> Unit) {
+    val content = LocalContentColor.current
+    val face by animateColorAsState(if (lit) Color(0xFFFFF7E6) else content.copy(alpha = 0.08f), tween(500), label = "face")
+    Box(Modifier.size(size).background(content.copy(alpha = 0.04f), CircleShape).padding(size * 0.09f)) {
+        Box(Modifier.fillMaxSize().background(content.copy(alpha = 0.06f), CircleShape).padding(size * 0.09f)) {
+            Box(Modifier.fillMaxSize().background(face, CircleShape), Alignment.Center) { center(size) }
         }
     }
 }

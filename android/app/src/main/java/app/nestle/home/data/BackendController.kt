@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit
 @Serializable private data class Power(val on: Boolean)
 @Serializable private data class Results(val results: List<PowerResult>)
 @Serializable private data class ErrorBody(val error: String)
+@Serializable private data class Action(val action: VacuumAction, val rooms: List<Int> = emptyList())
 
 private interface BackendApi {
     @GET("v1/devices") suspend fun devices(@Query("refresh") refresh: Boolean?): DeviceSnapshot
@@ -27,6 +28,8 @@ private interface BackendApi {
     @POST("v1/power") suspend fun setAll(@Body body: Power): Results
     @GET("v1/usage") suspend fun usage(): ApiUsage
     @GET("v1/diagnostics") suspend fun diagnostics(): Diagnostics
+    @GET("v1/vacuum") suspend fun vacuum(): Vacuum
+    @POST("v1/vacuum") suspend fun vacuumAction(@Body body: Action): Vacuum
 }
 
 private class UnusableToken : IOException()
@@ -66,9 +69,18 @@ class BackendController(
     override suspend fun usage() = read { api.usage() }
     override suspend fun diagnostics() = read { api.diagnostics() }
 
+    override suspend fun vacuum() = try {
+        read { api.vacuum() }
+    } catch (e: ControllerException) {
+        // A backend from before vacuum support has no such route.
+        if ((e.cause as? HttpException)?.code() != 404) throw e
+        Vacuum(configured = false)
+    }
+
     // Commands are not repeated from here: a late duplicate could undo a newer tap.
     override suspend fun setPower(id: String, on: Boolean) = call { api.setPower(id, Power(on)) }
     override suspend fun setAll(on: Boolean) = call { api.setAll(Power(on)).results }
+    override suspend fun vacuumAction(action: VacuumAction, rooms: List<Int>) = call { api.vacuumAction(Action(action, rooms)) }
 
     /** A read is safe to repeat, so back off and retry when the network drops it. */
     private suspend fun <T> read(block: suspend () -> T): T = call {
@@ -112,4 +124,6 @@ object NotConfiguredController : DeviceController {
     override suspend fun setAll(on: Boolean) = fail()
     override suspend fun usage() = fail()
     override suspend fun diagnostics() = fail()
+    override suspend fun vacuum() = fail()
+    override suspend fun vacuumAction(action: VacuumAction, rooms: List<Int>) = fail()
 }

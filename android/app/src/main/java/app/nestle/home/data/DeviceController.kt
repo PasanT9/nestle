@@ -12,6 +12,10 @@ interface DeviceController {
     suspend fun setAll(on: Boolean): List<PowerResult>
     suspend fun usage(): ApiUsage
     suspend fun diagnostics(): Diagnostics
+    suspend fun vacuum(): Vacuum
+    /** Returns the state of the vacuum after the action. */
+    /** [rooms] limits a new clean to those rooms, in that order; empty means the whole home. */
+    suspend fun vacuumAction(action: VacuumAction, rooms: List<Int> = emptyList()): Vacuum
 }
 
 class ControllerException(message: String, cause: Throwable? = null) : Exception(message, cause)
