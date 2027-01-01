@@ -71,6 +71,18 @@ first, then:
 
 Run `deploy.sh` again to update the backend. The scripts use `adb` from your `PATH`; set `ADB` to override.
 
+## Use it from your phone
+
+The backend also serves a web page with your plugs and the vacuum. It shows the names from your Tuya app; rooms,
+names and icons set on the tablet stay on the tablet.
+
+1. Install [Tailscale](https://tailscale.com/) on the tablet and the phone, and sign in to the same account.
+2. Set `TAILSCALE=on` in `backend/.env`, then run `backend/termux/deploy.sh` and `backend/termux/send-env.sh`.
+3. On the phone, with Tailscale on, open `http://<tablet's Tailscale name>:8090` (your backend's port) in Safari.
+4. Choose **Share > Add to Home Screen**, open it from there, and enter your `NESTLE_TOKEN` once.
+
+The tablet must be on, online and running Tailscale. The page is plain HTTP inside Tailscale's encrypted link.
+
 ## Robot vacuum (optional)
 
 Nestle can show a Xiaomi Robot Vacuum S40 Pro (`xiaomi.vacuum.ov71gl`) under **Utilities**, with its battery,
@@ -85,8 +97,12 @@ optional address to try first. If macOS's firewall blocks discovery when running
 
 ## Security
 
-- On the tablet the backend listens on `127.0.0.1` only, so nothing else on your network can reach it. Every
-  request needs the access token.
+- On the tablet, keep `LISTEN_ADDR` on `127.0.0.1` so nothing else can reach the backend. With `TAILSCALE=on`
+  it also accepts Tailscale addresses and hangs up on everything else, including your Wi-Fi. Every API request
+  needs the access token. Some mobile carriers use the same address range as Tailscale, so on a tablet with
+  mobile data the token is what keeps other subscribers out.
+- The phone page keeps the token in the phone's browser storage. Use a screen lock, and if a phone is lost, remove
+  it from Tailscale and make a new token.
 - The Tuya secret and the token sit in Termux's private storage (`~/nestle/.env`, mode 600). Anyone who can
   unlock or take over the tablet may reach them. Use a screen lock.
 - Turn **USB debugging** off when you have finished installing. A debug build lets a connected computer read

@@ -46,3 +46,11 @@ keep running), Xiaomi's unofficial cloud (needs the account login).
 
 Requested: the tablet only chooses rooms. Every new clean is vacuum then mop, strong suction, water level 3 and
 the careful route, overriding what was last set in the Xiaomi app. Cost: changing this needs a code change.
+
+## 2027-01-01: phone access is a web page served by the tablet, over Tailscale
+
+Requested: use Nestle from an iPhone, starting with the backend on the tablet. A web page needs no app store,
+Apple signing or hosting. `TAILSCALE=on` listens on all interfaces but closes any connection whose two ends are
+not loopback or Tailscale addresses, because the Tailscale address is not there until its VPN is up.
+Rejected: a native app (Xcode, signing that expires), a cloud server (cannot reach the vacuum, puts the heater
+on the public internet).

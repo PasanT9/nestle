@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 )
 
-// NewServer is the API the tablet app uses. Every route needs the shared app token.
+// NewServer is the API the apps use, where every /v1/ route needs the shared token, and the phone page.
 func NewServer(svc *Service, usage *Usage, vac *Vacuum, token string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/devices", func(w http.ResponseWriter, r *http.Request) {
@@ -59,7 +60,12 @@ func NewServer(svc *Service, usage *Usage, vac *Vacuum, token string) http.Handl
 	})
 
 	want := []byte("Bearer " + token)
+	page := webPage()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/v1/") {
+			page.ServeHTTP(w, r)
+			return
+		}
 		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), want) != 1 {
 			reply(w, http.StatusUnauthorized, map[string]string{"error": "The access token was not accepted."})
 			return

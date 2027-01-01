@@ -18,6 +18,7 @@ Backend, from `backend/`:
 ## Stack and boundaries
 
 - Android app: Kotlin, Jetpack Compose, Material 3, MVVM.
+- Phone: a plain web page in `backend/web/`, served by the backend; no build step or libraries.
 - Backend: Go, the only component that talks to the Tuya Cloud API, and to the vacuum (miIO over the LAN).
 - Priorities: simplicity, security, maintainability, and room for local device control later.
 - Tuya credentials, request signing and the vacuum token stay in the backend: never in the app, the repository or logs.

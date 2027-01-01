@@ -16,7 +16,12 @@ Vacuum control (design and plan in `docs/superpowers/`): status, rooms, Start, P
 Checked on the tablet (2026-12-31): discovery without `VACUUM_IP`, the Vacuum card and screen.
 Fixed there: the Termux scripts never restarted a running backend (`pgrep -x` matched nothing).
 
+Phone page (2027-01-01): built, tested in headless Chrome against a fake Tuya and fake vacuum, and deployed.
+On the tablet: served over the Tailscale address, Wi-Fi connections dropped, plugs and vacuum readable.
+The user reports the vacuum working (2027-01-01).
+
 Not yet verified:
+- Phone page away from home (iPhone on mobile data).
 - Vacuum: checked live on 2026-12-31 (Storeroom only, fixed settings, Start, Pause, Dock). Not yet tried:
   resume, whole home, several rooms in order, and a full clean through the mopping pass.
 - Switching a real plug.

@@ -1,0 +1,125 @@
+/* The tablet app's look: a sky that follows the time of day, glass surfaces, and a lamp glow on whatever is on. */
+:root {
+  --sky-top: #d5dbf1;
+  --sky-bottom: #eff0f7;
+  --glass: rgb(255 255 255 / .62);
+  --edge: rgb(255 255 255 / .6);
+  --text: #17202a;
+  --muted: #52616f;
+  --primary: #24687a;
+  --on-primary: #fff;
+  --tonal: #d3e7ed;
+  --on-tonal: #0b333e;
+  --error: #ffdad6;
+  --on-error: #410002;
+}
+:root[data-part="morning"] { --sky-top: #ffe3cf; --sky-bottom: #d9ebf7; }
+:root[data-part="afternoon"] { --sky-top: #c9e4f8; --sky-bottom: #f1f4f6; }
+:root[data-part="evening"] { --sky-top: #e6d8f3; --sky-bottom: #ffe0c7; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sky-top: #141c40;
+    --sky-bottom: #080c16;
+    --glass: rgb(27 36 46 / .62);
+    --edge: rgb(255 255 255 / .14);
+    --text: #e8edf2;
+    --muted: #9dabb9;
+    --primary: #8fc7d6;
+    --on-primary: #06303a;
+    --tonal: #26404a;
+    --on-tonal: #d5ecf2;
+    --error: #5c1d18;
+    --on-error: #ffdad6;
+  }
+  :root[data-part="morning"] { --sky-top: #33294a; --sky-bottom: #0e1826; }
+  :root[data-part="afternoon"] { --sky-top: #173a58; --sky-bottom: #0d1520; }
+  :root[data-part="evening"] { --sky-top: #44223f; --sky-bottom: #10142a; }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+/* A fixed layer, because iPhones ignore fixed backgrounds. */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(160deg, var(--sky-top), var(--sky-bottom)); }
+html { background: var(--sky-bottom); }
+body { margin: 0; color: var(--text); font: 17px/1.4 system-ui, -apple-system, sans-serif; }
+main {
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));
+}
+p { margin: 0; }
+.muted { color: var(--muted); }
+.small { font-size: .85rem; }
+
+.sprite { position: absolute; width: 0; height: 0; }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+#status:empty, #vacuum-status:empty, #rooms-hint:empty, #vacuum-error:empty { display: none; }
+#summary { margin-top: 16px; }
+#updated { margin-top: 8px; }
+header { display: flex; align-items: center; gap: 12px; min-height: 52px; margin-bottom: 16px; }
+h1 { font-size: 1.75rem; font-weight: 400; margin: 0; flex: 1; }
+
+button, input { font: inherit; color: inherit; border: 0; }
+button { min-height: 52px; border-radius: 999px; background: var(--glass); padding: 0 20px; cursor: pointer; touch-action: manipulation; transition: transform .15s; }
+button:active:not(:disabled) { transform: scale(.975); }
+button:disabled { cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.round { width: 52px; height: 52px; padding: 0; display: grid; place-items: center; }
+.primary { background: var(--primary); color: var(--on-primary); }
+.tonal { background: var(--tonal); color: var(--on-tonal); }
+.quiet { background: none; color: var(--muted); }
+
+.panel { background: var(--glass); border-radius: 28px; padding: 24px; }
+.big { font-size: 1.5rem; line-height: 1.1; }
+.big span:first-child { font-size: 3.5rem; font-weight: 300; }
+
+.row { display: flex; gap: 12px; margin-top: 16px; }
+.row button { flex: 1; min-height: 60px; font-size: 1.25rem; }
+.row button:disabled { opacity: .45; }
+
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0; }
+.card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 10px;
+  border-radius: 32px;
+  border: 1px solid var(--edge);
+}
+/* The glow fades in over the glass, as a lamp warming up. */
+.card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#ffdc7a, #ff9d4d); opacity: 0; transition: opacity .5s; }
+.card[aria-pressed="true"], .card.lit { color: #2b1d00; }
+.card[aria-pressed="true"]::before, .card.lit::before { opacity: 1; }
+.card.dimmed > * { opacity: .5; }
+
+.chip { align-self: flex-start; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; background: color-mix(in srgb, currentColor 10%, transparent); }
+.ring { display: grid; place-items: center; width: min(84px, 100% - 8px); aspect-ratio: 1; flex: none; margin: 2px 0 8px; border-radius: 50%; background: color-mix(in srgb, currentColor 4%, transparent); box-shadow: inset 0 0 0 9px color-mix(in srgb, currentColor 5%, transparent); }
+.face { display: grid; place-items: center; width: 64%; aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, currentColor 8%, transparent); font-size: 1.1rem; }
+.card[aria-pressed="true"] .face, .card.lit .face { background: #fff7e6; }
+.name { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; text-align: center; font-size: 1.15rem; }
+.detail { font-size: .95rem; opacity: .75; }
+#refresh:disabled svg { animation: spin .8s linear infinite; }
+.spinner { width: 22px; height: 22px; border-radius: 50%; border: 3px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.card.room { min-height: 88px; justify-content: center; font-size: 1.15rem; }
+.actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.actions .card { padding: 12px 6px; }
+.actions + .panel { margin-top: 20px; }
+
+/* Over the page, so it never moves a switch from under a finger. */
+#message { position: fixed; z-index: 1; left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); max-width: 28rem; margin: 0 auto; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px 8px 8px 20px; border-radius: 16px; background: var(--error); color: var(--on-error); box-shadow: 0 4px 16px rgb(0 0 0 / .3); }
+#message span { flex: 1; }
+#message button { background: none; }
+#signin { display: flex; flex-direction: column; gap: 12px; }
+input { min-height: 52px; width: 100%; padding: 0 20px; border-radius: 999px; background: var(--glass); border: 1px solid var(--primary); }
+#signout { display: block; margin: 12px auto 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation-duration: 2s !important; }
+}

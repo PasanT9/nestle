@@ -4,6 +4,7 @@ package main
 import (
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -63,9 +64,21 @@ func run() error {
 		WriteTimeout:      90 * time.Second, // "all on" with retries takes a while
 		IdleTimeout:       time.Minute,
 	}
+	// TAILSCALE=on also lets devices on your Tailscale network in, and still nobody else.
+	onTailnet := os.Getenv("TAILSCALE") == "on"
+	if onTailnet {
+		server.Addr = allInterfaces(server.Addr)
+	}
+	listener, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		return err
+	}
+	if onTailnet {
+		listener = tailnetListener{listener}
+	}
 	log.Printf("listening on %s", server.Addr)
 	if cert := os.Getenv("TLS_CERT"); cert != "" {
-		return server.ListenAndServeTLS(cert, os.Getenv("TLS_KEY"))
+		return server.ServeTLS(listener, cert, os.Getenv("TLS_KEY"))
 	}
-	return server.ListenAndServe()
+	return server.Serve(listener)
 }
