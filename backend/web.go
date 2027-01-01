@@ -4,6 +4,7 @@ package main
 
 import (
 	"embed"
+	"errors"
 	"io/fs"
 	"net"
 	"net/http"
@@ -33,29 +34,53 @@ func webPage() http.Handler {
 // Tailscale gives every device an address from these ranges.
 var tailscale = []netip.Prefix{netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("fd7a:115c:a1e0::/48")}
 
-// trusted reports whether an address is this machine or on the Tailscale network.
-func trusted(a net.Addr) bool {
-	addr, err := netip.ParseAddrPort(a.String())
-	if err != nil {
-		return false
-	}
-	ip := addr.Addr().Unmap()
+func onTailscale(ip netip.Addr) bool {
 	for _, p := range tailscale {
 		if p.Contains(ip) {
 			return true
 		}
 	}
-	return ip.IsLoopback()
+	return false
 }
 
-// tailnetListener hangs up on anything else before a byte is read. Both ends must be trusted:
-// that shuts out Wi-Fi neighbours even when they aim at the Tailscale address.
-type tailnetListener struct{ net.Listener }
+// tailscaleAddr reads TAILSCALE: this device's own Tailscale address, or nothing to stay off.
+func tailscaleAddr(setting string) (netip.Addr, error) {
+	if setting == "" {
+		return netip.Addr{}, nil
+	}
+	addr, err := netip.ParseAddr(setting)
+	if err != nil || !onTailscale(addr) {
+		return netip.Addr{}, errors.New("TAILSCALE must be this device's Tailscale address, such as 100.101.102.103")
+	}
+	return addr, nil
+}
+
+// tailnetListener hangs up on anything else before a byte is read. The near end must be our own
+// Tailscale address, not merely one in its range, which mobile carriers use too. The far end must
+// be on Tailscale, which shuts out Wi-Fi neighbours who aim at our address.
+type tailnetListener struct {
+	net.Listener
+	self netip.Addr
+}
+
+func (l tailnetListener) allows(local, remote net.Addr) bool {
+	near, far := ipOf(local), ipOf(remote)
+	return (near.IsLoopback() || near == l.self) && (far.IsLoopback() || onTailscale(far))
+}
+
+// ipOf gives the zero address, which nothing allows, for anything that is not an IP and port.
+func ipOf(a net.Addr) netip.Addr {
+	addr, err := netip.ParseAddrPort(a.String())
+	if err != nil {
+		return netip.Addr{}
+	}
+	return addr.Addr().Unmap()
+}
 
 func (l tailnetListener) Accept() (net.Conn, error) {
 	for {
 		c, err := l.Listener.Accept()
-		if err != nil || (trusted(c.LocalAddr()) && trusted(c.RemoteAddr())) {
+		if err != nil || l.allows(c.LocalAddr(), c.RemoteAddr()) {
 			return c, err
 		}
 		c.Close()

@@ -77,7 +77,7 @@ The backend also serves a web page with your plugs and the vacuum. It shows the 
 names and icons set on the tablet stay on the tablet.
 
 1. Install [Tailscale](https://tailscale.com/) on the tablet and the phone, and sign in to the same account.
-2. Set `TAILSCALE=on` in `backend/.env`, then run `backend/termux/deploy.sh` and `backend/termux/send-env.sh`.
+2. Set `TAILSCALE=` in `backend/.env` to the tablet's Tailscale address (shown in its Tailscale app), then run `backend/termux/deploy.sh` and `backend/termux/send-env.sh`.
 3. On the phone, with Tailscale on, open `http://<tablet's Tailscale name>:8090` (your backend's port) in Safari.
 4. Choose **Share > Add to Home Screen**, open it from there, and enter your `NESTLE_TOKEN` once.
 
@@ -97,10 +97,9 @@ optional address to try first. If macOS's firewall blocks discovery when running
 
 ## Security
 
-- On the tablet, keep `LISTEN_ADDR` on `127.0.0.1` so nothing else can reach the backend. With `TAILSCALE=on`
-  it also accepts Tailscale addresses and hangs up on everything else, including your Wi-Fi. Every API request
-  needs the access token. Some mobile carriers use the same address range as Tailscale, so on a tablet with
-  mobile data the token is what keeps other subscribers out.
+- On the tablet, keep `LISTEN_ADDR` on `127.0.0.1` so nothing else can reach the backend. With `TAILSCALE` set
+  it also accepts Tailscale devices that reach the tablet's own Tailscale address, and hangs up on everything
+  else, including your Wi-Fi. Every API request needs the access token.
 - The phone page keeps the token in the phone's browser storage. Use a screen lock, and if a phone is lost, remove
   it from Tailscale and make a new token.
 - The Tuya secret and the token sit in Termux's private storage (`~/nestle/.env`, mode 600). Anyone who can

@@ -35,6 +35,7 @@ func TestThePhonePageNeedsNoTokenButTheAPIDoes(t *testing.T) {
 
 func TestOnlyThisMachineAndTailscaleMayConnect(t *testing.T) {
 	addr := func(s string) net.Addr { return net.TCPAddrFromAddrPort(mustAddrPort(s)) }
+	l := tailnetListener{self: netip.MustParseAddr("100.101.2.3")}
 	for _, c := range []struct {
 		local, remote string
 		ok            bool
@@ -42,17 +43,32 @@ func TestOnlyThisMachineAndTailscaleMayConnect(t *testing.T) {
 		{"127.0.0.1:8090", "127.0.0.1:5000", true},
 		{"[::1]:8090", "[::1]:5000", true},
 		{"100.101.2.3:8090", "100.90.1.1:5000", true},
-		{"[fd7a:115c:a1e0::1]:8090", "[fd7a:115c:a1e0::2]:5000", true},
 		{"[::ffff:100.101.2.3]:8090", "[::ffff:100.90.1.1]:5000", true},
 		{"192.168.1.10:8090", "192.168.1.20:5000", false},
 		// A neighbour on the Wi-Fi who aims at the Tailscale address.
 		{"100.101.2.3:8090", "192.168.1.20:5000", false},
-		// A provider's shared address on the Wi-Fi side, reached from the ordinary network.
-		{"192.168.1.10:8090", "100.90.1.1:5000", false},
+		// Mobile carriers use the same range: their address for this machine is not ours.
+		{"100.70.0.9:8090", "100.70.0.10:5000", false},
 		{"203.0.113.5:8090", "203.0.113.9:5000", false},
 	} {
-		if got := trusted(addr(c.local)) && trusted(addr(c.remote)); got != c.ok {
+		if got := l.allows(addr(c.local), addr(c.remote)); got != c.ok {
 			t.Fatal(c.local, c.remote, got)
+		}
+	}
+}
+
+func TestTailscaleSettingMustBeThisDevicesTailscaleAddress(t *testing.T) {
+	for _, good := range []string{"100.101.2.3", "fd7a:115c:a1e0::1"} {
+		if addr, err := tailscaleAddr(good); err != nil || addr.String() != good {
+			t.Fatal(good, addr, err)
+		}
+	}
+	if addr, err := tailscaleAddr(""); err != nil || addr.IsValid() {
+		t.Fatal("unset must leave it off:", addr, err)
+	}
+	for _, bad := range []string{"on", "192.168.1.10", "0.0.0.0", "100.101.2.3:8090"} {
+		if _, err := tailscaleAddr(bad); err == nil {
+			t.Fatal(bad, "was accepted")
 		}
 	}
 }

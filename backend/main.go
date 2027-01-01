@@ -64,17 +64,20 @@ func run() error {
 		WriteTimeout:      90 * time.Second, // "all on" with retries takes a while
 		IdleTimeout:       time.Minute,
 	}
-	// TAILSCALE=on also lets devices on your Tailscale network in, and still nobody else.
-	onTailnet := os.Getenv("TAILSCALE") == "on"
-	if onTailnet {
+	// TAILSCALE also lets devices on your Tailscale network in, and still nobody else.
+	self, err := tailscaleAddr(os.Getenv("TAILSCALE"))
+	if err != nil {
+		return err
+	}
+	if self.IsValid() {
 		server.Addr = allInterfaces(server.Addr)
 	}
 	listener, err := net.Listen("tcp", server.Addr)
 	if err != nil {
 		return err
 	}
-	if onTailnet {
-		listener = tailnetListener{listener}
+	if self.IsValid() {
+		listener = tailnetListener{listener, self}
 	}
 	log.Printf("listening on %s", server.Addr)
 	if cert := os.Getenv("TLS_CERT"); cert != "" {

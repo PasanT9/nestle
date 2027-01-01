@@ -50,7 +50,8 @@ the careful route, overriding what was last set in the Xiaomi app. Cost: changin
 ## 2027-01-01: phone access is a web page served by the tablet, over Tailscale
 
 Requested: use Nestle from an iPhone, starting with the backend on the tablet. A web page needs no app store,
-Apple signing or hosting. `TAILSCALE=on` listens on all interfaces but closes any connection whose two ends are
-not loopback or Tailscale addresses, because the Tailscale address is not there until its VPN is up.
+Apple signing or hosting. `TAILSCALE=<the tablet's Tailscale address>` listens on all interfaces, because that
+address is not there until the VPN is up, and closes any connection not made to it from a Tailscale address (or
+over loopback). Accepting the whole range was rejected: mobile carriers use it too.
 Rejected: a native app (Xcode, signing that expires), a cloud server (cannot reach the vacuum, puts the heater
 on the public internet).
